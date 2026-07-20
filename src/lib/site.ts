@@ -4,7 +4,8 @@ export const site = {
   tagline: "Fix the image. Keep moving.",
   description:
     "Free browser image tools — convert, resize, and compress without uploading your files to a server.",
-  url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://clearframe.app",
+  url:
+    process.env.NEXT_PUBLIC_SITE_URL ?? "https://image-tools-web.vercel.app",
 } as const;
 
 export type ToolMeta = {

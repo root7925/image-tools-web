@@ -26,10 +26,19 @@ cd /Users/hongsong/Documents/Hemingway/300/image-tools-web
 npm run dev
 ```
 
-Optional: `NEXT_PUBLIC_SITE_URL=https://your-domain` for sitemap/canonical.
+## Live
+
+| | |
+|--|--|
+| **Production** | https://image-tools-web.vercel.app |
+| **HEIC tool** | https://image-tools-web.vercel.app/heic-to-jpg |
+| **GitHub** | https://github.com/root7925/image-tools-web |
+| **Vercel project** | `image-tools-web` (Git connected — push `main` redeploys) |
+
+Set `NEXT_PUBLIC_SITE_URL` in Vercel when you add a custom domain.
 
 ## Deploy
 
 ```bash
-npx vercel
+npx vercel --prod
 ```
