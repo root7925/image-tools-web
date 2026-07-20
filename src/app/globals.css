@@ -342,6 +342,123 @@ a {
   line-height: 1.55;
 }
 
+.tool-controls--stack {
+  align-items: stretch;
+}
+
+.fit-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.fit-row__label {
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+  margin-right: 4px;
+}
+
+.preset-panel {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  backdrop-filter: blur(8px);
+}
+
+.preset-panel__label {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.preset-panel__note {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.55);
+  border-radius: 999px;
+  padding: 8px 12px;
+  cursor: pointer;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: var(--ink);
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease,
+    transform 0.2s ease;
+}
+
+.chip:hover {
+  transform: translateY(-1px);
+  border-color: rgba(11, 143, 110, 0.45);
+}
+
+.chip--on {
+  background: rgba(11, 143, 110, 0.14);
+  border-color: var(--accent);
+  color: var(--accent-deep);
+}
+
+.chip__meta {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.chip--on .chip__meta {
+  color: var(--accent-deep);
+}
+
+.tool-grid {
+  display: grid;
+  gap: 14px;
+}
+
+@media (min-width: 720px) {
+  .tool-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.result-panel__img--tall {
+  max-height: 420px;
+  object-fit: contain;
+  background: #0a1612;
+}
+
+.quality input[type="color"] {
+  width: 48px;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
 .tool-card {
   display: block;
   padding: 22px;

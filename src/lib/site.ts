@@ -19,6 +19,15 @@ export type ToolMeta = {
 
 export const tools: ToolMeta[] = [
   {
+    slug: "app-store-screenshot-resize",
+    title: "App Store Screenshot Resize",
+    shortTitle: "App Store resize",
+    intent: "app store screenshot size",
+    description:
+      "Resize screenshots to exact App Store Connect pixel sizes (6.7″, 6.5″, iPad, more). Local in the browser.",
+    href: "/app-store-screenshot-resize",
+  },
+  {
     slug: "heic-to-jpg",
     title: "HEIC to JPG",
     shortTitle: "HEIC → JPG",

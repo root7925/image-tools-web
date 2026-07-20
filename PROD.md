@@ -11,9 +11,17 @@
 | Tagline | Fix the image. Keep moving. |
 | Legal | Hemingway Indie |
 
-## Cadence
+## Ship gate (Four Questions)
 
-1 indexable tool page / week. DoD: works · unique URL · FAQ · sitemap · `SHIP_LOG.md`.
+Before any new page, answer in writing:
+
+1. Why website, not App?  
+2. Why not AI chat?  
+3. How many returns per year (for whom)?  
+4. What concrete job finishes on the page?
+
+**Next candidate (passes):** App Store screenshot resize — see `../shadow/docs/PROD-ImageToolsWeb.md`.  
+**Cadence:** Ship only when gate passes; weekly is optional.
 
 ## Stack
 
