@@ -1,37 +1,58 @@
-/** Common App Store Connect screenshot pixel sizes (portrait). */
+/** Store screenshot pixel presets (portrait unless noted). */
+
 export type ScreenshotPreset = {
   id: string;
   label: string;
   width: number;
   height: number;
-  group: "iPhone" | "iPad";
+  group: "iPhone" | "iPad" | "Play";
   note?: string;
+  /** Included in “recommended ZIP” one-click pack */
+  recommended?: boolean;
 };
 
 export const APP_STORE_PRESETS: ScreenshotPreset[] = [
+  {
+    id: "iphone-69",
+    label: "iPhone 6.9\"",
+    width: 1320,
+    height: 2868,
+    group: "iPhone",
+    note: "iPhone 16 Pro Max class — often required for new submissions",
+    recommended: true,
+  },
   {
     id: "iphone-67",
     label: "iPhone 6.7\"",
     width: 1290,
     height: 2796,
     group: "iPhone",
-    note: "Common 6.7″ portrait slot",
+    note: "Widely accepted 6.7″ / 6.9″ portrait slot",
+    recommended: true,
   },
   {
-    id: "iphone-65",
-    label: "iPhone 6.5\"",
+    id: "iphone-65-a",
+    label: "iPhone 6.5\" (1284)",
     width: 1284,
     height: 2778,
     group: "iPhone",
-    note: "6.5″ / older Max class",
+    note: "6.5″ accepted pair",
+  },
+  {
+    id: "iphone-65-b",
+    label: "iPhone 6.5\" (1242)",
+    width: 1242,
+    height: 2688,
+    group: "iPhone",
+    note: "Legacy XS Max / 11 Pro Max class",
   },
   {
     id: "iphone-61",
     label: "iPhone 6.1\"",
-    width: 1179,
-    height: 2556,
+    width: 1170,
+    height: 2532,
     group: "iPhone",
-    note: "Many 6.1″ Super Retina slots",
+    note: "Common 6.1″ Super Retina",
   },
   {
     id: "iphone-55",
@@ -39,15 +60,7 @@ export const APP_STORE_PRESETS: ScreenshotPreset[] = [
     width: 1242,
     height: 2208,
     group: "iPhone",
-    note: "Legacy 5.5″ if Connect still asks",
-  },
-  {
-    id: "ipad-129",
-    label: "iPad 12.9\"",
-    width: 2048,
-    height: 2732,
-    group: "iPad",
-    note: "12.9″ portrait",
+    note: "Legacy Plus if Connect still asks",
   },
   {
     id: "ipad-13",
@@ -55,16 +68,57 @@ export const APP_STORE_PRESETS: ScreenshotPreset[] = [
     width: 2064,
     height: 2752,
     group: "iPad",
-    note: "13″ class portrait",
+    note: "13″ Pro class — primary iPad upload for many apps",
+    recommended: true,
+  },
+  {
+    id: "ipad-129",
+    label: "iPad 12.9\"",
+    width: 2048,
+    height: 2732,
+    group: "iPad",
+    note: "12.9″ Pro legacy slot",
+  },
+  {
+    id: "ipad-11",
+    label: "iPad 11\"",
+    width: 1668,
+    height: 2388,
+    group: "iPad",
+    note: "11″ Pro / Air class",
+  },
+  {
+    id: "play-phone",
+    label: "Play phone",
+    width: 1080,
+    height: 1920,
+    group: "Play",
+    note: "Google Play recommended phone portrait",
+    recommended: true,
+  },
+  {
+    id: "play-7",
+    label: "Play 7\" tablet",
+    width: 1200,
+    height: 1920,
+    group: "Play",
+    note: "Optional 7″ tablet",
+  },
+  {
+    id: "play-10",
+    label: "Play 10\" tablet",
+    width: 1600,
+    height: 2560,
+    group: "Play",
+    note: "Optional 10″ tablet portrait",
   },
 ];
 
 export type FitMode = "cover" | "contain";
 
 /**
- * Draw `image` into a canvas of exact preset size.
- * - cover: fill frame, crop overflow (centered)
- * - contain: fit inside, pad with `padColor`
+ * Draw into exact preset size.
+ * Always paints an opaque pad first so PNGs have no alpha (Connect rejects alpha).
  */
 export function renderToPreset(
   image: CanvasImageSource,
@@ -73,25 +127,30 @@ export function renderToPreset(
   preset: ScreenshotPreset,
   fit: FitMode,
   padColor: string,
+  landscape = false,
 ): HTMLCanvasElement {
+  const width = landscape ? preset.height : preset.width;
+  const height = landscape ? preset.width : preset.height;
+
   const canvas = document.createElement("canvas");
-  canvas.width = preset.width;
-  canvas.height = preset.height;
+  canvas.width = width;
+  canvas.height = height;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas not supported in this browser.");
 
+  // Opaque fill — avoid App Store Connect alpha-channel rejection
   ctx.fillStyle = padColor;
-  ctx.fillRect(0, 0, preset.width, preset.height);
+  ctx.fillRect(0, 0, width, height);
 
   const scale =
     fit === "cover"
-      ? Math.max(preset.width / sourceWidth, preset.height / sourceHeight)
-      : Math.min(preset.width / sourceWidth, preset.height / sourceHeight);
+      ? Math.max(width / sourceWidth, height / sourceHeight)
+      : Math.min(width / sourceWidth, height / sourceHeight);
 
   const drawW = sourceWidth * scale;
   const drawH = sourceHeight * scale;
-  const dx = (preset.width - drawW) / 2;
-  const dy = (preset.height - drawH) / 2;
+  const dx = (width - drawW) / 2;
+  const dy = (height - drawH) / 2;
 
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
@@ -127,4 +186,9 @@ export function canvasToPngBlob(canvas: HTMLCanvasElement): Promise<Blob> {
       1,
     );
   });
+}
+
+export function folderForPreset(preset: ScreenshotPreset): string {
+  if (preset.group === "Play") return "play-store";
+  return "app-store";
 }

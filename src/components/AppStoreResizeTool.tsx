@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useMemo, useRef, useState } from "react";
+import JSZip from "jszip";
 import {
   APP_STORE_PRESETS,
   canvasToPngBlob,
+  folderForPreset,
   loadImageFromFile,
   renderToPreset,
   type FitMode,
@@ -21,21 +23,24 @@ function downloadBlob(blob: Blob, filename: string) {
 
 export function AppStoreResizeTool() {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [presetId, setPresetId] = useState(APP_STORE_PRESETS[0].id);
+  const [presetId, setPresetId] = useState("iphone-69");
   const [fit, setFit] = useState<FitMode>("cover");
   const [padColor, setPadColor] = useState("#000000");
+  const [landscape, setLandscape] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [status, setStatus] = useState<"idle" | "working" | "done" | "error">(
     "idle",
   );
   const [message, setMessage] = useState(
-    "Drop a PNG/JPG screenshot — pick an App Store size — download.",
+    "Drop a PNG/JPG — resize one size, or ZIP every recommended store size.",
   );
   const [sourceLabel, setSourceLabel] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [resultBlob, setResultBlob] = useState<Blob | null>(null);
   const [resultName, setResultName] = useState("app-store-screenshot.png");
+  const [hasFile, setHasFile] = useState(false);
   const fileRef = useRef<File | null>(null);
+  const imageRef = useRef<HTMLImageElement | null>(null);
 
   const preset = useMemo(
     () =>
@@ -51,12 +56,99 @@ export function AppStoreResizeTool() {
     setResultBlob(null);
   }, []);
 
-  const run = useCallback(
-    async (file: File, nextPreset: ScreenshotPreset, nextFit: FitMode) => {
+  const runZip = useCallback(
+    async (mode: "recommended" | "all") => {
+      const file = fileRef.current;
+      let img = imageRef.current;
+      if (!file) {
+        setMessage("Drop a screenshot first, then export ZIP.");
+        setStatus("error");
+        return;
+      }
+
+      setStatus("working");
+      setMessage(
+        mode === "recommended"
+          ? "Building recommended ZIP (iPhone + iPad + Play)…"
+          : "Building ZIP of every preset…",
+      );
+
+      try {
+        if (!img) {
+          img = await loadImageFromFile(file);
+          imageRef.current = img;
+        }
+
+        const list =
+          mode === "recommended"
+            ? APP_STORE_PRESETS.filter((p) => p.recommended)
+            : APP_STORE_PRESETS;
+
+        const zip = new JSZip();
+        const base = file.name.replace(/\.[^.]+$/, "") || "screenshot";
+
+        for (const p of list) {
+          const canvas = renderToPreset(
+            img,
+            img.naturalWidth,
+            img.naturalHeight,
+            p,
+            fit,
+            padColor,
+            landscape,
+          );
+          const blob = await canvasToPngBlob(canvas);
+          const w = landscape ? p.height : p.width;
+          const h = landscape ? p.width : p.height;
+          const folder = folderForPreset(p);
+          zip.file(`${folder}/${p.id}-${w}x${h}.png`, blob);
+          zip.file(`${base}-${p.id}-${w}x${h}.png`, blob);
+        }
+
+        zip.file(
+          "README.txt",
+          [
+            "Clearframe — store screenshot pack",
+            "All PNGs are opaque (no alpha) at exact pixels.",
+            "Apple: often upload largest iPhone + iPad slots only; Connect scales down.",
+            "Folders: app-store/ and play-store/",
+            "",
+            `Fit: ${fit} · Landscape: ${landscape} · Pad: ${padColor}`,
+          ].join("\n"),
+        );
+
+        const zipBlob = await zip.generateAsync({ type: "blob" });
+        const zipName = `${base}-store-screenshots.zip`;
+        downloadBlob(zipBlob, zipName);
+        setStatus("done");
+        setMessage(`Downloaded ${zipName} — ${list.length} sizes, local only.`);
+      } catch (err) {
+        console.error(err);
+        setStatus("error");
+        setMessage(
+          err instanceof Error ? err.message : "ZIP export failed.",
+        );
+      }
+    },
+    [fit, landscape, padColor],
+  );
+
+  const runSingle = useCallback(
+    async (
+      file: File,
+      nextPreset: ScreenshotPreset,
+      nextFit: FitMode,
+      nextLandscape: boolean,
+    ) => {
       resetPreview();
       setStatus("working");
-      setMessage(`Resizing to ${nextPreset.width}×${nextPreset.height}…`);
+      const { w, h } = {
+        w: nextLandscape ? nextPreset.height : nextPreset.width,
+        h: nextLandscape ? nextPreset.width : nextPreset.height,
+      };
+      setMessage(`Resizing to ${w}×${h}…`);
       fileRef.current = file;
+      setHasFile(true);
 
       try {
         if (!file.type.startsWith("image/")) {
@@ -64,6 +156,7 @@ export function AppStoreResizeTool() {
         }
 
         const img = await loadImageFromFile(file);
+        imageRef.current = img;
         const canvas = renderToPreset(
           img,
           img.naturalWidth,
@@ -71,13 +164,16 @@ export function AppStoreResizeTool() {
           nextPreset,
           nextFit,
           padColor,
+          nextLandscape,
         );
         const blob = await canvasToPngBlob(canvas);
         const url = URL.createObjectURL(blob);
         const base = file.name.replace(/\.[^.]+$/, "") || "screenshot";
-        const name = `${base}-${nextPreset.width}x${nextPreset.height}.png`;
+        const name = `${base}-${w}x${h}.png`;
 
-        setSourceLabel(`${img.naturalWidth}×${img.naturalHeight} → ${nextPreset.width}×${nextPreset.height}`);
+        setSourceLabel(
+          `${img.naturalWidth}×${img.naturalHeight} → ${w}×${h} (opaque PNG)`,
+        );
         setResultBlob(blob);
         setResultName(name);
         setPreviewUrl(url);
@@ -94,62 +190,144 @@ export function AppStoreResizeTool() {
     [padColor, resetPreview],
   );
 
+  const runZip = useCallback(
+    async (mode: "recommended" | "all") => {
+      const file = fileRef.current;
+      let img = imageRef.current;
+      if (!file) {
+        setMessage("Drop a screenshot first, then export ZIP.");
+        setStatus("error");
+        return;
+      }
+
+      setStatus("working");
+      setMessage(
+        mode === "recommended"
+          ? "Building recommended ZIP (iPhone + iPad + Play)…"
+          : "Building ZIP of every preset…",
+      );
+
+      try {
+        if (!img) {
+          img = await loadImageFromFile(file);
+          imageRef.current = img;
+        }
+
+        const list =
+          mode === "recommended"
+            ? APP_STORE_PRESETS.filter((p) => p.recommended)
+            : APP_STORE_PRESETS;
+
+        const zip = new JSZip();
+        const base = file.name.replace(/\.[^.]+$/, "") || "screenshot";
+
+        for (const p of list) {
+          const canvas = renderToPreset(
+            img,
+            img.naturalWidth,
+            img.naturalHeight,
+            p,
+            fit,
+            padColor,
+            landscape,
+          );
+          const blob = await canvasToPngBlob(canvas);
+          const { w, h } = outSize(p);
+          const folder = folderForPreset(p);
+          zip.file(
+            `${folder}/${p.id}-${w}x${h}.png`,
+            blob,
+          );
+          // Also keep a flat name for quick drag into Connect
+          zip.file(`${base}-${p.id}-${w}x${h}.png`, blob);
+        }
+
+        // Tiny readme inside zip
+        zip.file(
+          "README.txt",
+          [
+            "Clearframe — store screenshot pack",
+            "All PNGs are opaque (no alpha) at exact pixels.",
+            "Apple: often upload largest iPhone + iPad slots only; Connect scales down.",
+            "Folders: app-store/ and play-store/",
+            "",
+            `Fit: ${fit} · Landscape: ${landscape} · Pad: ${padColor}`,
+          ].join("\n"),
+        );
+
+        const zipBlob = await zip.generateAsync({ type: "blob" });
+        const zipName = `${base}-store-screenshots.zip`;
+        downloadBlob(zipBlob, zipName);
+        setStatus("done");
+        setMessage(`Downloaded ${zipName} — ${list.length} sizes, local only.`);
+      } catch (err) {
+        console.error(err);
+        setStatus("error");
+        setMessage(
+          err instanceof Error ? err.message : "ZIP export failed.",
+        );
+      }
+    },
+    [fit, landscape, padColor],
+  );
+
   const onFiles = (files: FileList | null) => {
     const file = files?.[0];
-    if (file) void run(file, preset, fit);
+    if (file) void runSingle(file, preset, fit, landscape);
   };
 
-  const rerunIfLoaded = (nextPreset: ScreenshotPreset, nextFit: FitMode) => {
+  const rerunIfLoaded = (
+    nextPreset: ScreenshotPreset,
+    nextFit: FitMode,
+    nextLandscape: boolean,
+  ) => {
     const file = fileRef.current;
-    if (file) void run(file, nextPreset, nextFit);
+    if (file) void runSingle(file, nextPreset, nextFit, nextLandscape);
   };
 
-  const iphone = APP_STORE_PRESETS.filter((p) => p.group === "iPhone");
-  const ipad = APP_STORE_PRESETS.filter((p) => p.group === "iPad");
+  const groups: { key: ScreenshotPreset["group"]; title: string }[] = [
+    { key: "iPhone", title: "iPhone (App Store)" },
+    { key: "iPad", title: "iPad (App Store)" },
+    { key: "Play", title: "Google Play" },
+  ];
 
   return (
     <section className="tool-shell" aria-label="App Store screenshot resizer">
-      <div className="preset-panel">
-        <p className="preset-panel__label">iPhone sizes</p>
-        <div className="chip-row">
-          {iphone.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              className={`chip ${presetId === p.id ? "chip--on" : ""}`}
-              onClick={() => {
-                setPresetId(p.id);
-                rerunIfLoaded(p, fit);
-              }}
-            >
-              {p.label}
-              <span className="chip__meta">
-                {p.width}×{p.height}
-              </span>
-            </button>
-          ))}
-        </div>
-        <p className="preset-panel__label">iPad sizes</p>
-        <div className="chip-row">
-          {ipad.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              className={`chip ${presetId === p.id ? "chip--on" : ""}`}
-              onClick={() => {
-                setPresetId(p.id);
-                rerunIfLoaded(p, fit);
-              }}
-            >
-              {p.label}
-              <span className="chip__meta">
-                {p.width}×{p.height}
-              </span>
-            </button>
-          ))}
-        </div>
-        {preset.note && <p className="preset-panel__note">{preset.note}</p>}
+      <div className="callout">
+        <strong>2026 shortcut:</strong> Apple often only needs the largest class
+        (e.g. 1320×2868 or 1290×2796) plus iPad if you support it. Use{" "}
+        <em>ZIP recommended</em> for that pack + Play phone size.
       </div>
+
+      {groups.map(({ key, title }) => (
+        <div key={key} className="preset-panel">
+          <p className="preset-panel__label">{title}</p>
+          <div className="chip-row">
+            {APP_STORE_PRESETS.filter((p) => p.group === key).map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className={`chip ${presetId === p.id ? "chip--on" : ""}`}
+                onClick={() => {
+                  setPresetId(p.id);
+                  rerunIfLoaded(p, fit, landscape);
+                }}
+              >
+                {p.label}
+                {p.recommended ? (
+                  <span className="chip__badge">rec</span>
+                ) : null}
+                <span className="chip__meta">
+                  {landscape ? `${p.height}×${p.width}` : `${p.width}×${p.height}`}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+      {preset.note && (
+        <p className="preset-panel__note">{preset.note}</p>
+      )}
 
       <div
         className={`dropzone ${dragOver ? "dropzone--active" : ""} ${status === "working" ? "dropzone--busy" : ""}`}
@@ -187,7 +365,7 @@ export function AppStoreResizeTool() {
           className="sr-only"
           onChange={(e) => onFiles(e.target.files)}
         />
-        <p className="dropzone__kicker">Local · exact pixels · free</p>
+        <p className="dropzone__kicker">Local · opaque PNG · free</p>
         <p className="dropzone__title">
           {status === "working" ? "Working…" : "Drop screenshot here"}
         </p>
@@ -202,7 +380,7 @@ export function AppStoreResizeTool() {
             className={`chip ${fit === "cover" ? "chip--on" : ""}`}
             onClick={() => {
               setFit("cover");
-              rerunIfLoaded(preset, "cover");
+              rerunIfLoaded(preset, "cover", landscape);
             }}
           >
             Cover (crop)
@@ -212,34 +390,63 @@ export function AppStoreResizeTool() {
             className={`chip ${fit === "contain" ? "chip--on" : ""}`}
             onClick={() => {
               setFit("contain");
-              rerunIfLoaded(preset, "contain");
+              rerunIfLoaded(preset, "contain", landscape);
             }}
           >
             Contain (pad)
           </button>
+          <button
+            type="button"
+            className={`chip ${landscape ? "chip--on" : ""}`}
+            onClick={() => {
+              const next = !landscape;
+              setLandscape(next);
+              rerunIfLoaded(preset, fit, next);
+            }}
+          >
+            Landscape
+          </button>
         </div>
         {fit === "contain" && (
           <label className="quality">
-            <span>Pad color</span>
+            <span>Pad color (also flattens alpha)</span>
             <input
               type="color"
               value={padColor}
               onChange={(e) => {
                 setPadColor(e.target.value);
                 if (fileRef.current) {
-                  void run(fileRef.current, preset, "contain");
+                  void runSingle(fileRef.current, preset, "contain", landscape);
                 }
               }}
             />
           </label>
         )}
-        <button
-          type="button"
-          className="btn btn--ghost"
-          onClick={() => inputRef.current?.click()}
-        >
-          Choose file
-        </button>
+        <div className="btn-row">
+          <button
+            type="button"
+            className="btn btn--ghost"
+            onClick={() => inputRef.current?.click()}
+          >
+            Choose file
+          </button>
+          <button
+            type="button"
+            className="btn btn--primary"
+            onClick={() => void runZip("recommended")}
+            disabled={!hasFile}
+          >
+            ZIP recommended
+          </button>
+          <button
+            type="button"
+            className="btn btn--ghost"
+            onClick={() => void runZip("all")}
+            disabled={!hasFile}
+          >
+            ZIP all sizes
+          </button>
+        </div>
       </div>
 
       {previewUrl && resultBlob && (
@@ -247,7 +454,7 @@ export function AppStoreResizeTool() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={previewUrl}
-            alt="Resized App Store screenshot preview"
+            alt="Resized store screenshot preview"
             className="result-panel__img result-panel__img--tall"
           />
           <div className="result-panel__meta">
@@ -260,7 +467,7 @@ export function AppStoreResizeTool() {
               className="btn btn--primary"
               onClick={() => downloadBlob(resultBlob, resultName)}
             >
-              Download PNG
+              Download this PNG
             </button>
           </div>
         </div>

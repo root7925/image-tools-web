@@ -342,6 +342,40 @@ a {
   line-height: 1.55;
 }
 
+.callout {
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  border: 1px solid rgba(11, 143, 110, 0.35);
+  background: rgba(11, 143, 110, 0.08);
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.callout strong {
+  color: var(--accent-deep);
+}
+
+.btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip__badge {
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent-deep);
+}
+
+.preset-panel__note {
+  margin: -4px 0 0;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
 .tool-controls--stack {
   align-items: stretch;
 }
